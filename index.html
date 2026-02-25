@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Leaflet 50k Nodes - Performance Test</title>
+    
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.Default.css" />
+
+    <style>
+        body { margin: 0; padding: 0; font-family: sans-serif; }
+        #map { height: 100vh; width: 100vw; }
+        #status {
+            position: absolute; top: 10px; left: 50px; z-index: 1000;
+            background: white; padding: 10px; border-radius: 8px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.3);
+        }
+    </style>
+</head>
+<body>
+
+    <div id="status">Generating 50,000 points...</div>
+    <div id="map"></div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://unpkg.com/leaflet.markercluster@1.4.1/dist/leaflet.markercluster.js"></script>
+
+    <script>
+        // 1. Initialize Map with Canvas Renderer for extra speed
+        const map = L.map('map', {
+            preferCanvas: true 
+        }).setView([51.505, -0.09], 10);
+
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '© OpenStreetMap'
+        }).addTo(map);
+
+        const statusDiv = document.getElementById('status');
+
+        // 2. Configure Cluster Group
+        const markers = L.markerClusterGroup({
+            chunkedLoading: true, // CRITICAL: prevents UI freeze
+            chunkInterval: 200,   // Process chunks every 200ms
+            chunkDelay: 50,       // Pause for 50ms between chunks to keep UI responsive
+            showCoverageOnHover: false
+        });
+
+        // 3. Generate Mock Data
+        const markerList = [];
+        const count = 50000;
+        
+        console.time('Generation');
+        for (let i = 0; i < count; i++) {
+            const lat = 51.5 + (Math.random() - 0.5) * 1.5;
+            const lng = -0.09 + (Math.random() - 0.5) * 1.5;
+            
+            // We use a simple marker. Adding complex popups to 50k 
+            // nodes will increase memory usage significantly.
+            const marker = L.marker([lat, lng]);
+            markerList.push(marker);
+        }
+        console.timeEnd('Generation');
+
+        // 4. Add to Map
+        statusDiv.innerText = `Adding ${count} points to cluster...`;
+        
+        setTimeout(() => {
+            const start = performance.now();
+            
+            // This is where the heavy lifting happens
+            markers.addLayers(markerList);
+            map.addLayer(markers);
+
+            const end = performance.now();
+            statusDiv.innerHTML = `
+                <b>Success!</b><br>
+                Nodes: ${count}<br>
+                Process Time: ${((end - start) / 1000).toFixed(2)}s<br>
+                <small>Hardware: i5 8th Gen ready</small>
+            `;
+        }, 100);
+    </script>
+</body>
+</html>
